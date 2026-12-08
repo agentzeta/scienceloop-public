@@ -1,0 +1,466 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{caption}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+
+\title{When Is an Extra Inference Pass Worth Buying?\\
+Marginal Epistemic Value in Research-Agent Workflows}
+\author{Arifa Khan\\Phoenix Research Programme}
+\date{8 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Evaluations of research agents often count agents or inference passes without
+identifying what each added action changes. We define marginal epistemic value
+(MEV) as the expected improvement in an externally scored decision, less the
+full cost of the added computation or experiment. Three developer-run pilots
+illustrate the measurement problem. In five designed evidence cases, passage
+identifiers eliminated four quotation-correspondence failures and cut output
+from 54 to 6 tokens per call, but did not repair an unsupported causal claim.
+In a five-case routing replay, routing and an unrestricted comparator made the
+same decisions while consuming 737 and 492 measured tokens, respectively. In
+synthetic ScienceLoop worlds, a programmatic lookahead planner changed rank
+against greedy information gain as the budget changed. In a deliberately
+misspecified regime it removed more entropy under its planning model while
+producing worse probabilistic predictions. The first two pilots are diagnostic
+case panels, and the third is a synthetic stress test; none estimates real-world
+research performance. The results motivate matched-cost, preregistered tests
+that separate source correspondence, scientific support, calibration, external
+accuracy and cost.
+\end{abstract}
+
+\noindent\textbf{Keywords:} research agents; value of computation; autonomous
+science; experiment allocation; evidence verification; model misspecification.
+
+\section{Introduction}
+
+Evaluations of research agents often count agents. We ask what an additional
+inference pass, specialist, verification step or experiment contributes to the
+decision that follows. A second pass over
+unchanged evidence may reduce random error. A search agent may acquire new
+sources. A verifier may convert an assertion into a checkable result. An
+experiment may distinguish two explanations that no amount of reflection over
+the existing record can separate. These actions have different costs and
+different informational content, even when all are described as ``more
+reasoning.''
+
+We define the marginal epistemic value of computation as the expected change in
+externally evaluated decision quality caused by an additional computational or
+experimental action, less the action's cost. This is an application of value of
+information and rational metareasoning, not a claim that a new quantity has been
+discovered \cite{blackwell1953,howard1966,russell1991}. The substantive question
+is not whether cost can make net value negative; that follows immediately from
+the definition. It is whether an action can appear beneficial under the system's
+model while worsening expected performance under the evaluation distribution.
+Under model misspecification, posterior concentration and internal entropy
+reduction need not imply improved prediction under the data-generating process
+\cite{berk1966}.
+
+The paper contributes three things. First, it distinguishes repeated processing
+of existing evidence from acquisition of additional evidence. Second, it reports
+three small pilots covering evidence selection, escalation and adaptive
+experiment allocation. Third, it states four testable design rules for
+research-agent systems. The
+paper does not compare monolithic, hierarchical and adversarial architectures
+as complete systems. Those comparisons remain future work.
+
+\section{Marginal epistemic value}
+
+Let $d$ be a decision, $Y$ an externally scored outcome, $s$ the information
+state before an action, and $a$ an optional computation or experiment. For a
+loss function $L$, define
+\begin{equation}
+\mathrm{MEV}(a\mid s)=
+\mathbb{E}_{P^*}\!\left[L(d(s),Y)-L(d(s,a),Y)\right]-C(a),
+\end{equation}
+where $P^*$ denotes the preregistered evaluation distribution and $C(a)$ includes model,
+latency, coordination and experimental costs. A system normally chooses actions
+using an internal model $P$. The resulting internal estimate
+$\widehat{\mathrm{MEV}}_{P}$ can be positive while realised MEV under $P^*$ is
+negative. The evaluation distribution is itself an assumption and must be
+specified with the task, sampling frame and scoring rule.
+
+It is useful to separate gross decision value from cost:
+\begin{align}
+G_Q(a\mid s)&=\mathbb{E}_{Q}[L(d(s),Y)-L(d(s,a),Y)],\\
+\mathrm{MEV}_Q(a\mid s)&=G_Q(a\mid s)-C(a).
+\end{align}
+The non-trivial failure is $G_P(a\mid s)>0$ while $G_{P^*}(a\mid s)<0$.
+We therefore report $G_P$, $G_{P^*}$ and cost separately whenever the design
+permits them to be estimated.
+
+\subsection{A minimal sign-reversal example}
+
+Let $T\in\{0,1\}$ have prior probability $1/2$, and let the decision be a
+binary prediction scored by Brier loss. An agent may buy a binary instrument
+$X$. Its internal model assigns $P(X=T)=0.8$, while the evaluation distribution
+has $P^*(X=T)=0.55$. The instrument remains informative in the correct
+direction but is less reliable than the agent assumes. After observing $X=1$, the agent reports probability $0.8$
+for $T=1$; after $X=0$, it reports $0.2$. Before measurement, its report is
+$0.5$. Under its model, expected Brier loss falls from $0.25$ to $0.16$, so
+$G_P=0.09$. Under $P^*$, expected loss rises from $0.25$ to
+$0.55(0.2)^2+0.45(0.8)^2=0.31$, so $G_{P^*}=-0.06$. Given the agent's fixed
+reporting rule, break-even reliability is $P^*(X=T)=0.65$. The example is a
+calibration failure: a Bayes-optimal decision maker using the true reliability
+would not lose expected value from observing the instrument.
+
+\subsection{Cognitive and informational redundancy}
+
+Repeated sampling can improve performance when errors are sufficiently diverse
+and candidates can be combined effectively \cite{wang2023}. We call this \emph{cognitive
+redundancy}: several computations act on essentially the same evidence.
+\emph{Informational redundancy} adds an observation, source, instrument or
+independently governed check. The two forms should not be pooled in a single
+``number of agents'' variable. Output diversity alone does not establish
+independence; common models, prompts, context and evaluators can preserve common
+failure modes, as classical multiversion software experiments demonstrated
+\cite{knight1986}. For exchangeable binary judgements with common pairwise error
+correlation $\rho$, a useful descriptive quantity is
+\begin{equation}
+n_{\mathrm{eff}}=\frac{n}{1+(n-1)\rho}.
+\end{equation}
+This is the conventional design-effect expression for estimating a mean; it is
+not a formula for majority-vote accuracy. We use it only as a descriptive warning
+about correlated samples. Estimating $\rho$ requires labelled outcomes, and a
+voting analysis requires an explicit correlated-error model.
+
+\subsection{Complementarity and budget thresholds}
+
+Some actions are valuable only in combination. A setup action may unlock a
+direct experiment but have no terminal value if the residual budget cannot buy
+that experiment. For a specified terminal objective $U$ and adaptive policy
+$\pi$, define its completion threshold as
+\begin{equation}
+B^*(\pi,U)=\inf\{B:\Pr(\pi\text{ reaches a preregistered terminal evaluation}
+\mid B)\geq q\},
+\end{equation}
+for a stated probability $q$. With deterministic action costs and a fixed
+sequence this reduces to the sequence's total cost and carries no additional
+content. It becomes useful only when actions, outcomes or subsequent choices are
+stochastic.
+An exact lookahead optimiser with the correct model and objective weakly
+dominates a greedy policy, because the greedy sequence is feasible to it.
+Observed underperformance must therefore arise from approximation, a surrogate
+objective, stochastic estimation or misspecification. In ScienceLoop the
+adaptive policy used expected information value under a public likelihood model,
+whereas the reported outcome was correct declaration count under hidden truth.
+The threshold is therefore a diagnostic hypothesis about surrogate planning, not
+a dominance theorem.
+
+\subsection{Validity contracts and authority inflation}
+
+Research-agent components should emit typed statements of what they establish.
+A quotation matcher can establish that a string occurs at an identified source
+location. It cannot establish that the quotation supports a causal claim. We
+call the downstream promotion of a mechanical status into a stronger
+epistemic conclusion \emph{authority inflation}. A validity contract should
+separate correspondence, recomputation, specification compliance, scientific
+support and matters not evaluated.
+
+For example, a component may emit the fields \texttt{claim\_id},
+\texttt{source\_span}, \texttt{correspondence\_status},
+\texttt{support\_status}, \texttt{scope\_complete},
+\texttt{checks\_performed}, \texttt{checks\_not\_performed} and
+\texttt{provenance\_hash}. A consumer may promote a claim only from a status
+whose declared scope covers that promotion. Byte-exact correspondence cannot
+be consumed as a scientific-support verdict.
+
+If $E_p$ is the event that a proposer is wrong
+and $D_v$ the event that a verifier detects that error, define verifier
+sensitivity as $d_v=P(D_v\mid E_p)$. The conditioning already incorporates
+shared failure. A verifier adds operational value only when its intervention
+changes an externally scored decision often enough to justify its cost.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_mev_pipeline.png}
+\caption{Research actions should be evaluated by the independent information
+they add, the externally scored decision they change, and their full cost.
+Mechanical correspondence is an input to scientific review, not its substitute.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Three bounded pilots}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{p{0.18\linewidth}p{0.13\linewidth}p{0.22\linewidth}p{0.20\linewidth}p{0.19\linewidth}}
+\toprule
+Pilot & Unit & Compared arms & Primary observation & Cannot establish \\
+\midrule
+MethodsCritic & 5 designed cases & Generated quote; passage ID; constrained and retrieved variants & Correspondence failures and tokens & Population accuracy or model ranking \\
+MicroRouter & 5 replayed cases & Retrospective router; unrestricted local comparator & Decisions and measured tokens & Out-of-sample routing benefit \\
+ScienceLoop & 120 synthetic worlds & Five programmatic policies at four budgets & Correct declarations, Brier score, spend and internal entropy & Real scientific performance \\
+\bottomrule
+\end{tabular}
+\caption{Scope of the three pilots. The 2,400-run total is five policies times
+four budgets times 120 worlds; a two-policy contrast at one budget contains 120
+paired worlds.}
+\label{tab:pilots}
+\end{table}
+
+\subsection{MethodsCritic evidence interface}
+
+The MethodsCritic pilot used five deliberately designed synthetic controls. The
+original interface required a small language model to generate a claim, anchor
+and quotation. Four archived failures were syntactically valid JSON but supplied
+invalid anchors and quotations that did not occur exactly in the source packet.
+A revised interface asked the model to select a passage identifier, after which
+a deterministic component copied the source bytes.
+
+Across five calls, generated output fell from 54 to 6 tokens per call. Total
+input plus output tokens fell from 1,586 to 1,258, but the prompts also changed;
+the total-token difference is therefore not a controlled efficiency estimate.
+The original interface produced correspondence failures in four of five cases;
+deterministic copying made the selected passage byte-exact in five of five
+revised calls. It did not resolve the scientific
+judgement: free passage selection, constrained selection, and deterministic
+retrieval followed by a relevance check all accepted the same unsupported
+causal claim. One separate model rejected that case in a single observation,
+but the panel is too small and too synthetic to support a model ranking.
+
+\subsection{MicroRouter escalation replay}
+
+MicroRouter tested whether a retrospective cue could allocate one local-model
+call to the difficult case. Because the cue was selected after inspecting the
+failure panel, its correction of that case is in-sample and not evidence of
+general routing accuracy. Applying the same local model to every eligible case
+produced the same decisions using 492 measured tokens, compared with 737 for the
+router. The router conserved calls to the designated backend; it did not reduce
+tokens against the strongest comparator tested. This is a five-case systems
+diagnostic, not an estimate of routing accuracy.
+
+\subsection{ScienceLoop synthetic allocation study}
+
+ScienceLoop compared five programmatic policies in 120 synthetic worlds: 40 worlds from each
+of three regimes. Every world contained two hidden binary hypotheses. Policies
+could purchase noisy proxies, calibration, setup and direct tests subject to
+hard budgets of 3, 6, 10 or 14 cost units. The five policies and four budgets
+produced 2,400 paired runs with no recorded run failure. The comparison reported
+here is between (i) a greedy policy that selected the currently available action
+with the largest expected entropy reduction per cost unit and (ii) a bounded
+lookahead policy that evaluated feasible action sequences using the same public
+likelihood model over feasible sequences to the budget boundary. The lookahead policy optimised expected information value,
+not correct declarations. Its horizon ended at the budget boundary; no
+terminal credit was assigned to an unfinished setup sequence.
+
+The public policy model was correct in one regime. In a second, proxy inversion
+was more common than expected. In a third, expensive direct instruments were
+less reliable than their public estimates, while a competing setup-free test
+was more reliable than estimated. We call the latter two settings
+\emph{likelihood-shift regimes}. This terminology was fixed after the exploratory
+analysis and was not preregistered. These interventions deliberately created misspecification in the
+hidden generator while leaving the action list unchanged. The resulting failure
+is therefore a stress test constructed to expose sensitivity to likelihood
+error, not an estimate of naturally occurring shift.
+
+A declaration was issued when a terminal marginal probability reached 0.85 in
+either direction. The evaluator recorded correct and incorrect declarations
+against hidden truth. It also recorded the Brier score \cite{brier1950} of the two terminal
+marginals and the reduction in joint entropy under the policy's public model.
+World truth, regime and unpurchased outcomes were withheld from policy
+messages. The host controller remained trusted; the isolation procedure is not
+a security claim against a hostile runtime.
+
+\section{Results}
+
+At budgets 3 and 6, adaptive lookahead and greedy information gain had no paired
+difference in correct declarations. At budget 10, adaptive lookahead produced
+0.408 fewer correct declarations per world (exploratory 95\% paired bootstrap
+interval $[-0.525,-0.283]$). At budget 14, it produced 0.325 more
+($[0.200,0.450]$). The paired bootstrap resampled worlds within regime for 2,000
+draws. Its intervals describe this fixed simulation mixture and do not cover
+model uncertainty or the selection of multiple comparisons.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{fig_budget_reversal.png}
+\caption{Adaptive lookahead minus greedy information gain in correct
+declarations per synthetic world. Intervals are exploratory paired-bootstrap
+intervals over the fixed world mixture.}
+\label{fig:reversal}
+\end{figure}
+
+At budget 10, adaptive lookahead frequently purchased setup and a direct test
+for one hypothesis, leaving insufficient budget for a direct test of the other
+hypothesis or calibration of its proxy. The setup action was completed; the
+trace therefore shows concentration across hypotheses, not a stranded enabler.
+At budget 14, the planned sequence could purchase both direct instruments. A
+fine budget sweep and an ablation forbidding setup actions are required before
+attributing the reversal to a completion threshold.
+
+At budget 14, adaptive lookahead averaged 1.517 correct and 0.150 incorrect
+declarations per world while spending 13.85 units. Greedy information gain
+averaged 1.192 correct and 0.133 incorrect declarations while spending 10.00
+units. The corresponding expenditure was approximately 9.13 and 8.39 units per
+correct declaration. Adaptive reached 76\% of the two-declaration ceiling and
+greedy reached 60\%, with similar precision among declarations (approximately
+0.91 and 0.90). The count difference is confounded with expenditure. The greedy
+trace made no further purchase after 10 units, but this study did not isolate
+why. A matched-spend comparison was not run.
+
+The likelihood-shift stress regime exposes the difference between internal and external metrics.
+Adaptive lookahead removed 1.298 bits of entropy under its public model, versus
+0.895 for greedy information gain, yet produced a worse Brier score (0.258
+versus 0.149) and fewer correct declarations (1.025 versus 1.175). The policy
+valued experiments using a misspecified likelihood. These are descriptive
+stress-test means: intervals, the regime-prior Brier benchmark, a Brier skill
+score and reliability--resolution decomposition were not computed, so the
+0.150 declaration gap and 0.109 Brier gap should not be read as population
+effects.
+
+\section{Discussion}
+
+The pilots support three limited conclusions. First, machine-checkable source
+pointers can reduce generation cost and eliminate a class of correspondence
+failures without resolving scientific support. Second, routing must be compared
+with the best deployable single-model policy at matched cost; saving calls to a
+named backend is not itself an efficiency gain. Third, adaptive planning can
+cross a budget threshold and reverse its ranking against a greedy policy, while
+remaining vulnerable to model misspecification.
+
+Only the third pilot directly exhibits divergence between an internal confidence
+measure and external correctness, and only in one synthetic stress regime.
+MethodsCritic supplies an interface-and-cost observation, not a model-accuracy
+estimate. MicroRouter supplies a comparator-and-cost observation, not evidence
+about agreement. The three pilots therefore motivate a shared evaluation
+framework; they do not constitute three replications of one correctness claim.
+
+The results do not establish that additional inference is generally worthless.
+Self-consistency and parallel search can help when samples add diverse candidate
+solutions or sources \cite{wang2023}. Test-time compute can also deliver large
+gains when search is matched to problem difficulty and supported by a useful
+verifier \cite{snell2024}; intrinsic self-correction without external feedback
+has shown much less reliable gains \cite{huang2023}. Nor do the results show that multi-agent
+systems generally fail. Recent empirical work finds large variation across task
+structure and coordination design \cite{cemri2025,kim2025}. The implication is
+methodological: report what independent information each action added, which
+external outcome changed, and what the action cost.
+
+Autonomous-research systems make the distinction especially important because
+reviewer scores may become the success signal used to refine the system itself.
+Systems such as the AI Scientist demonstrate end-to-end hypothesis, experiment
+and manuscript loops \cite{lu2024}. Reproduced scores, specification compliance,
+reference existence, method--code consistency and claim-level scientific support
+answer different questions. Benchmarks such as MLE-bench and PaperBench move evaluation toward
+externally scored engineering and replication tasks, although their scores still
+depend on the scope and reliability of the benchmark evaluator
+\cite{chan2024,starace2025}.
+
+\section{Design rules}
+
+The analysis yields four rules that can be falsified in subsequent studies.
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Type every epistemic status.} A downstream component may consume a
+status only for the scope declared by its validity contract. The rule fails if
+untyped pipelines show no higher rate of unsupported promotion at matched task
+difficulty and cost.
+\item \textbf{Price the comparator, not the named backend.} A router must beat
+the best deployable single-policy comparator on externally scored loss after
+model charges, latency and review time are converted through a preregistered
+loss-to-cost exchange rate.
+\item \textbf{Gate complements on residual budget.} An enabling action should
+be purchased only when the policy retains enough budget to reach a declared
+terminal measurement with probability at least $q$. The rule fails if the gate
+reduces terminal utility across a preregistered budget sweep.
+\item \textbf{Separate planning scores from evaluation scores.} Report internal
+information gain, external predictive loss and cost as distinct outcomes. A
+policy is not improved merely because its own planning objective rises.
+\end{enumerate}
+
+\section{Next experiments}
+
+Four experiments follow directly from the observed gaps.
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Repeated inference versus discriminating evidence.} At matched
+cost, require the agent to identify and acquire evidence bearing on the strongest
+competing explanation. Compare this policy with single-pass inference,
+self-consistency with a preregistered selector, and extended reasoning. The
+primary outcome is externally scored loss. Dollars, wall-clock time, tokens by
+direction and human review minutes are reported separately, with a preregistered
+exchange rate for any net-value calculation.
+\item \textbf{Calibration versus another measurement.} Allow a policy to
+purchase information about instrument reliability and compare it with an
+equal-cost additional observation.
+\item \textbf{Residual-budget gate and sweep.} Sweep integer budgets 10--14 and
+ablate setup actions. Test a rule that refuses an enabling action
+unless the remaining budget can purchase a preregistered decisive downstream
+measurement.
+\item \textbf{Held-out verification.} Separate any reviewer used for refinement
+from the final evaluator, and retain all failed, abstained and unselected runs
+in the reported denominator.
+\end{enumerate}
+
+\section{Limitations}
+
+MethodsCritic and MicroRouter each contain only five designed cases. They expose
+contract and comparator failures but provide no population estimate. ScienceLoop
+uses synthetic worlds whose generator encodes the experimenters' assumptions.
+Its paired intervals cover only the fixed regimes and seeds. The analyses were
+not preregistered, and several comparisons are exploratory. No pilot measures
+performance on real scientific critique or laboratory research. The institutional
+concepts are hypotheses derived from adjacent theory; they are not validated
+properties of language-model organisations. MethodsCritic and MicroRouter report
+tokens, not actual provider prices, latency or human attention. ScienceLoop's
+cost units are synthetic. ``Authority inflation'' denotes a form of automation
+over-trust \cite{parasuraman1997}, and the completion threshold describes incomplete complementary
+investment. Neither label establishes a new theoretical result.
+
+\section{Conclusion}
+
+Research-agent evaluations should identify the decision changed by each added
+action, score that decision outside the planning loop and report the full cost.
+In these pilots, passage selection reduced transport errors without resolving an
+unsupported inference; routing used 737 tokens against 492 for identical
+decisions; and a programmatic planner became more certain while predicting less
+accurately in a constructed likelihood shift. Larger preregistered studies must
+now test whether discriminating evidence, calibration and held-out verification
+improve externally scored decisions at matched cost.
+
+\section*{Data and code availability}
+The public release provides the paper, policy descriptions, aggregate summaries,
+schemas and replay instructions at
+\url{https://github.com/agentzeta/scienceloop-public}. Publicly shareable
+MethodsCritic checks are at
+\url{https://github.com/agentzeta/methods-gap-audit-public}. The five-case panels
+and ScienceLoop worlds were designed by the developers and have not been
+independently replicated. No personal or confidential data are included.
+
+\section*{Declaration of interests}
+The pilots were developed within the author's Phoenix Research Programme. AI
+systems, including Claude, assisted with drafting and code review; the author
+selected the arguments, checked the reported arithmetic and accepts
+responsibility for the manuscript. The paper discusses systems produced by
+several AI developers. No developer funded this manuscript, and no automated
+review score is presented as independent peer review.
+
+\begin{thebibliography}{10}
+\bibitem{blackwell1953} Blackwell, D. (1953). Equivalent comparisons of experiments. \emph{Annals of Mathematical Statistics}, 24, 265--272.
+\bibitem{howard1966} Howard, R. A. (1966). Information value theory. \emph{IEEE Transactions on Systems Science and Cybernetics}, 2, 22--26.
+\bibitem{russell1991} Russell, S., and Wefald, E. (1991). Principles of metareasoning. \emph{Artificial Intelligence}, 49, 361--395.
+\bibitem{berk1966} Berk, R. H. (1966). Limiting behavior of posterior distributions when the model is incorrect. \emph{Annals of Mathematical Statistics}, 37, 51--58.
+\bibitem{brier1950} Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. \emph{Monthly Weather Review}, 78, 1--3.
+\bibitem{knight1986} Knight, J. C., and Leveson, N. G. (1986). An experimental evaluation of the assumption of independence in multiversion programming. \emph{IEEE Transactions on Software Engineering}, 12, 96--109.
+\bibitem{wang2023} Wang, X. et al. (2023). Self-consistency improves chain-of-thought reasoning in language models. \emph{ICLR}.
+\bibitem{snell2024} Snell, C., Lee, J., Xu, K., and Kumar, A. (2024). Scaling LLM test-time compute optimally can be more effective than scaling model parameters. arXiv:2408.03314.
+\bibitem{huang2023} Huang, J. et al. (2023). Large language models cannot self-correct reasoning yet. arXiv:2310.01798.
+\bibitem{cemri2025} Cemri, M. et al. (2025). Why do multi-agent LLM systems fail? \emph{NeurIPS}; arXiv:2503.13657.
+\bibitem{kim2025} Kim, Y. et al. (2025). Towards a science of scaling agent systems. arXiv:2512.08296.
+\bibitem{lu2024} Lu, C. et al. (2024). The AI Scientist: Towards fully automated open-ended scientific discovery. arXiv:2408.06292.
+\bibitem{chan2024} Chan, J. S. et al. (2024). MLE-bench: Evaluating machine learning agents on machine learning engineering. arXiv:2410.07095.
+\bibitem{starace2025} Starace, G. et al. (2025). PaperBench: Evaluating AI's ability to replicate AI research. arXiv:2504.01848.
+\bibitem{parasuraman1997} Parasuraman, R., and Riley, V. (1997). Humans and automation: use, misuse, disuse, abuse. \emph{Human Factors}, 39, 230--253.
+\end{thebibliography}
+
+\end{document}
