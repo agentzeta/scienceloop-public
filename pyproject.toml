@@ -1,0 +1,13 @@
+[project]
+name = "scienceloop"
+version = "0.1.0"
+description = "Budgeted synthetic experiment-allocation laboratory"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+scienceloop = "scienceloop.cli:main"
+
+[tool.setuptools]
+packages = ["scienceloop"]
